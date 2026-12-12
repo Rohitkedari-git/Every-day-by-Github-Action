@@ -1,0 +1,37 @@
+name: Daily C++ File Creator
+
+on:
+  schedule:
+    # Runs every day at 12:00 PM UTC (5:30 PM IST)
+    - cron: '0 12 * * *'
+  workflow_dispatch: # Allows you to also trigger it manually with a button click
+
+jobs:
+  create-file:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create daily C++ file
+        run: |
+          DATE=$(date +'%Y-%m-%d')
+          FILENAME="daily_${DATE}.cpp"
+          
+          cat << 'EOF' > "$FILENAME"
+          #include <iostream>
+          using namespace std;
+
+          int main() {
+              cout << "Daily C++ update!" << endl;
+              return 0;
+          }
+          EOF
+
+      - name: Commit and push file
+        run: |
+          git config --local user.email "github-actions[bot]@https://github.com"
+          git config --local user.name "github-actions[bot]"
+          git add .
+          git commit -m "Add daily C++ file for $(date +'%Y-%m-%d')"
+          git push
