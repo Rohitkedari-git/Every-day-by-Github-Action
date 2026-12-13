@@ -1,26 +1,37 @@
+
 name: Daily C++ File Creator
 
 on:
   schedule:
-    # Runs every day at 12:00 PM UTC (5:30 PM IST)
+    # Every day at 5:30 PM IST
     - cron: '0 12 * * *'
-  workflow_dispatch: # Allows manual testing from the Actions tab
+
+  workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   create-files:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Create multiple daily C++ files with full code
+      - name: Create 3 daily C++ files
+        shell: bash
         run: |
-          DATE=$(date +'%Y-%m-%d')
-          
-          # Change '3' to however many files you want created per day
-          for i in $(seq 1 3); do
+          DATE=$(TZ=Asia/Kolkata date +'%Y-%m-%d')
+
+          echo "Creating C++ files for $DATE"
+
+          for i in 1 2 3; do
+
             FILENAME="daily_${DATE}_part${i}.cpp"
-            
+
             cat << EOF > "$FILENAME"
           #include <iostream>
           #include <vector>
@@ -30,68 +41,83 @@ jobs:
 
           using namespace std;
 
-          // Structure to hold record details
+          // Structure to store record information
           struct Record {
               int id;
               string title;
               double value;
 
               void display() const {
-                  cout << left << setw(8) << id 
-                       << setw(25) << title 
-                       << fixed << setprecision(2) << value << endl;
+                  cout << left << setw(8) << id
+                       << setw(25) << title
+                       << fixed << setprecision(2)
+                       << value << endl;
               }
           };
 
-          // Manager class demonstrating OOP and STL usage
+          // Class demonstrating OOP and STL
           class DailyDataManager {
           private:
               vector<Record> records;
               string batchTag;
 
           public:
-              DailyDataManager(string tag) : batchTag(tag) {}
+              DailyDataManager(string tag)
+                  : batchTag(tag) {}
 
               void addRecord(int id, string title, double value) {
                   records.push_back({id, title, value});
               }
 
               void sortByValueDescending() {
-                  sort(records.begin(), records.end(), [](const Record& a, const Record& b) {
-                      return a.value > b.value;
-                  });
+                  sort(records.begin(), records.end(),
+                      [](const Record& a, const Record& b) {
+                          return a.value > b.value;
+                      });
               }
 
               double calculateAverage() const {
-                  if (records.empty()) return 0.0;
+                  if (records.empty())
+                      return 0.0;
+
                   double sum = 0.0;
-                  for (const auto& rec : records) {
+
+                  for (const auto& rec : records)
                       sum += rec.value;
-                  }
+
                   return sum / records.size();
               }
 
               void printReport() const {
-                  cout << "==========================================" << endl;
+                  cout << "\n====================================\n";
                   cout << "Batch Report: " << batchTag << endl;
-                  cout << "==========================================" << endl;
-                  cout << left << setw(8) << "ID" << setw(25) << "Title" << "Value" << endl;
-                  cout << "------------------------------------------" << endl;
-                  for (const auto& rec : records) {
+                  cout << "====================================\n";
+
+                  cout << left << setw(8) << "ID"
+                       << setw(25) << "Title"
+                       << "Value\n";
+
+                  cout << "------------------------------------\n";
+
+                  for (const auto& rec : records)
                       rec.display();
-                  }
-                  cout << "------------------------------------------" << endl;
-                  cout << "Total Records : " << records.size() << endl;
-                  cout << "Average Value : " << fixed << setprecision(2) << calculateAverage() << endl;
-                  cout << "==========================================" << endl;
+
+                  cout << "------------------------------------\n";
+                  cout << "Total Records: " << records.size() << endl;
+
+                  cout << "Average Value: "
+                       << fixed << setprecision(2)
+                       << calculateAverage() << endl;
+
+                  cout << "====================================\n";
               }
           };
 
           int main() {
               string tag = "${DATE}_Part_${i}";
+
               DailyDataManager manager(tag);
 
-              // Sample dataset initialization
               manager.addRecord(101, "Algorithm Analysis", 88.50 + $i);
               manager.addRecord(102, "Data Structures", 92.00 + $i);
               manager.addRecord(103, "System Design", 79.25 + $i);
@@ -99,17 +125,46 @@ jobs:
               manager.addRecord(105, "Concurrency Control", 84.10 + $i);
 
               manager.sortByValueDescending();
+
               manager.printReport();
 
               return 0;
           }
           EOF
-          done
-      - name: Commit and push files
-        run: |
-          git config --local user.email "rohitkedai017@gmail.com"
-          git config --local user.name "Rohitkedari-git"
-          git add .
-          git commit -m "Add daily C++ files for $(date +'%Y-%m-%d')"
-          git push
 
+            echo "Created $FILENAME"
+
+          done
+
+      - name: Commit and push files
+        shell: bash
+        run: |
+          git config user.name "Rohitkedari-git"
+          git config user.email "rohitkedari017@gmail.com"
+
+          git add daily_*.cpp
+
+          if git diff --cached --quiet; then
+            echo "No new changes to commit."
+            exit 0
+          fi
+
+          git commit -m "Add daily C++ files for $(TZ=Asia/Kolkata date +'%Y-%m-%d')"
+
+          # Retry push if another commit reaches GitHub first
+          for attempt in 1 2 3; do
+
+            if git push origin HEAD:main; then
+              echo "Files successfully pushed to GitHub."
+              exit 0
+            fi
+
+            echo "Push attempt $attempt failed. Rebasing..."
+
+            git fetch origin main
+            git rebase origin/main
+
+          done
+
+          echo "Unable to push after 3 attempts."
+          exit 1
